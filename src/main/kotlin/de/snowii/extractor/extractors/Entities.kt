@@ -3,13 +3,16 @@ package de.snowii.extractor.extractors
 import com.google.gson.JsonArray
 import com.google.gson.JsonElement
 import com.google.gson.JsonObject
+import com.mojang.authlib.GameProfile
 import com.mojang.serialization.JsonOps
 import de.snowii.extractor.Extractor
-import net.fabricmc.fabric.api.entity.FakePlayer
 import net.minecraft.core.Holder
+import java.util.UUID
 import net.minecraft.core.registries.BuiltInRegistries
 import net.minecraft.resources.Identifier
 import net.minecraft.server.MinecraftServer
+import net.minecraft.server.level.ClientInformation
+import net.minecraft.server.level.ServerPlayer
 import net.minecraft.world.damagesource.DamageSource
 import net.minecraft.world.entity.EntityAttachment
 import net.minecraft.world.entity.EntityAttachments
@@ -53,7 +56,7 @@ class Entities : Extractor.Extractor {
 
             // Ignore the spawn checks so peaceful difficulty doesn't drop the monsters.
             val entity = entityType.create(server.overworld(), EntitySpawnRequest(EntitySpawnReason.NATURAL, true))
-            val poseEntity = entity ?: if (entityType == EntityTypes.PLAYER) FakePlayer.get(server.overworld()) else null
+            val poseEntity = entity ?: if (entityType == EntityTypes.PLAYER) ServerPlayer(server, server.overworld(), GameProfile(UUID.randomUUID(), "extractor"), ClientInformation.createDefault()) else null
             poseEntity?.let(::poseDimensions)?.let { entityJson.add("poses", it) }
             if (entity != null) {
                 if (entity is LivingEntity) {
@@ -151,8 +154,10 @@ class Entities : Extractor.Extractor {
             entityJson.addProperty("summonable", entityType.canSummon())
             entityJson.addProperty("saveable", entityType.canSerialize())
             entityJson.addProperty("fire_immune", entityType.fireImmune())
+            entityJson.addProperty("immune_to", entityType.immuneTo.location().toString())
             entityJson.addProperty("category", entityType.category.name)
             entityJson.addProperty("can_spawn_far_from_player", entityType.canSpawnFarFromPlayer())
+            entityJson.addProperty("allowed_in_peaceful", entityType.isAllowedInPeaceful)
             entityJson.addProperty("client_tracking_range", entityType.clientTrackingRange())
             entityJson.addProperty("update_interval", entityType.updateInterval())
             entityJson.addProperty("track_deltas", entityType.trackDeltas())
@@ -308,7 +313,7 @@ class Entities : Extractor.Extractor {
             .getDeclaredMethod("getDashReadySound")
             .apply { isAccessible = true }
         private val getSaddleSoundMethod = Camel::class.java
-            .getDeclaredMethod("getSaddleSound")
+            .getDeclaredMethod("getSaddleEquipSound")
             .apply { isAccessible = true }
         private val getSwimSoundMethod = Entity::class.java
             .getDeclaredMethod("getSwimSound")

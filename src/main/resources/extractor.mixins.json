@@ -1,0 +1,16 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "de.snowii.extractor.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": [
+    "ChunkStepMixin",
+    "NoiseBasedChunkGeneratorMixin",
+    "ChunkAccessBiomeCacheMixin",
+    "ClimateRTreeMixin",
+    "ServerStartedMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

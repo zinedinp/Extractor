@@ -4,8 +4,6 @@ import com.google.gson.GsonBuilder
 import com.google.gson.JsonElement
 import de.snowii.extractor.extractors.*
 import de.snowii.extractor.extractors.non_registry.*
-import net.fabricmc.api.ModInitializer
-import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents
 import net.minecraft.server.MinecraftServer
 import org.slf4j.Logger
 import org.slf4j.LoggerFactory
@@ -18,11 +16,11 @@ import java.nio.file.Paths
 import kotlin.system.measureTimeMillis
 
 
-class Extractor : ModInitializer {
+class Extractor {
     private val modID: String = "pumpkin_extractor"
     private val logger: Logger = LoggerFactory.getLogger(modID)
 
-    override fun onInitialize() {
+    fun run(server: MinecraftServer) {
         logger.info("Starting Pumpkin Extractor")
 
         val extractors = arrayOf(
@@ -33,7 +31,9 @@ class Extractor : ModInitializer {
             WorldEvent(),
             ScoreboardDisplaySlot(),
             Particles(),
+            ParticleOptions(),
             EntityAttributes(),
+            EnvironmentAttributes(),
             ChunkStatus(),
             EntityStatuses(),
             SoundCategory(),
@@ -49,6 +49,8 @@ class Extractor : ModInitializer {
             Items(),
             DataComponent(),
             Blocks(),
+            BlockSetTypes(),
+            WoodTypes(),
             MultiNoise(),
             MultiNoise().Sample(),
             Translations(),
@@ -57,6 +59,9 @@ class Extractor : ModInitializer {
             Properties(),
             FlowerPotTransformation(),
             SuspiciousEffects(),
+            CommandRegistries(),
+            PoiTypes(),
+            GameVersion(),
             VillagerData(),
             CustomStats(),
             Stats(),
@@ -191,15 +196,19 @@ class Extractor : ModInitializer {
             ChunkDumpTests.CarverDump("no_blend_no_beard_carvers_7_4.chunk", 0, 7, 4),
             ChunkDumpTests.CarverDump("nether_carvers_no_blend_no_beard_0_0.chunk", 0, 0, 0, "nether"),
             ChunkDumpTests.CarverDump("nether_carvers_no_blend_no_beard_7_4.chunk", 0, 7, 4, "nether"),
-            ChunkDumpTests.GridNoiseDump(),
-            ChunkDumpTests.GridSurfaceDump(),
-            ChunkDumpTests.GridCarverDump(),
-            ChunkDumpTests.GridFeaturesDump(),
-            ChunkDumpTests.GridFeaturesDump(dimension = "nether"),
-            ChunkDumpTests.GridFeaturesDump(dimension = "end"),
-            ChunkDumpTests.GridStructuresDump(),
-            ChunkDumpTests.AreaStructuresDump(),
-            BiomeDumpTests.GridBiomeDump()
+            // Superseded by AreaStructuresDump and ChunkStageParityDump:
+            // ChunkDumpTests.GridNoiseDump(),
+            // ChunkDumpTests.GridSurfaceDump(),
+            // ChunkDumpTests.GridCarverDump(),
+            // ChunkDumpTests.GridFeaturesDump(),
+            // ChunkDumpTests.GridFeaturesDump(dimension = "nether"),
+            // ChunkDumpTests.GridFeaturesDump(dimension = "end"),
+            BiomeDumpTests.GridBiomeDump(),
+            ChunkStageParityDump(dimension = "overworld"),
+            // ChunkStageParityDump(dimension = "nether"),
+            // ChunkStageParityDump(dimension = "end"),
+            // StructureStarts(),
+            // BiomeHashes()
         )
 
         val outputDirectory: Path
@@ -211,28 +220,25 @@ class Extractor : ModInitializer {
         }
 
         val gson = GsonBuilder().disableHtmlEscaping().create()
+        val timeInMillis = measureTimeMillis {
+            val testsDirectory = Files.createDirectories(outputDirectory.resolve("tests"))
 
-        ServerLifecycleEvents.SERVER_STARTED.register(ServerLifecycleEvents.ServerStarted { server: MinecraftServer ->
-            val timeInMillis = measureTimeMillis {
-                val testsDirectory = Files.createDirectories(outputDirectory.resolve("tests"))
+            for (ext in extractors) {
+                try {
+                    val filename = ext.fileName()
+                    val out = if (ext.isTest()) testsDirectory.resolve(filename) else outputDirectory.resolve(filename)
 
-                for (ext in extractors) {
-                    try {
-                        val filename = ext.fileName()
-                        val out = if (ext.isTest()) testsDirectory.resolve(filename) else outputDirectory.resolve(filename)
-
-                        val fileWriter = FileWriter(out.toFile(), StandardCharsets.UTF_8)
-                        gson.toJson(ext.extract(server), fileWriter)
-                        fileWriter.close()
-                        logger.info("Wrote " + out.toAbsolutePath())
-                    } catch (e: java.lang.Exception) {
-                        logger.error(("Extractor for \"" + ext.fileName()) + "\" failed.", e)
-                    }
+                    val fileWriter = FileWriter(out.toFile(), StandardCharsets.UTF_8)
+                    gson.toJson(ext.extract(server), fileWriter)
+                    fileWriter.close()
+                    logger.info("Wrote " + out.toAbsolutePath())
+                } catch (e: java.lang.Exception) {
+                    logger.error(("Extractor for \"" + ext.fileName()) + "\" failed.", e)
                 }
             }
-            logger.info("Done, took ${timeInMillis}ms")
-            server.halt(false)
-        })
+        }
+        logger.info("Done, took ${timeInMillis}ms")
+        server.halt(false)
     }
 
     interface Extractor {
